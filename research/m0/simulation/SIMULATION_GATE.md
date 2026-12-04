@@ -120,4 +120,24 @@ report says which cell and rule failed.
 
 ## Deviation log
 
-None yet.
+### D1 (2026-11-30, after a 200-repetition smoke run, before the frozen runs)
+
+**What was seen.** In the smoke run, N8 (G = 5,000, partial null) selected the three
+alternative slices in each scenario every time and never selected a true-null slice. With no
+true-null test in the family, strong FWER is trivially 0 and G2/G3 have no data: the
+Clopper-Pearson interval for 0 rejections out of 0 tests is [0, 1].
+
+**What stays frozen.** N8 is run and reported exactly as specified. Read literally, its G2 and
+G3 upper bound or point estimate cannot be shown to meet the thresholds, so **N8 fails G2/G3 by
+non-evaluability, and under the frozen decision rule the gate cannot pass.** This file does not
+re-label that as a pass.
+
+**What is added.** A supplementary cell **N8b**: the same design as N8, but confirmation-only
+with a prespecified family of all six S-A slices (three true nulls at 0, three at -2 pp), Holm
+across the six, same p-value methods, same eligibility, same rules G1-G3. Seed index 8. Because
+discovery and confirmation samples are independent, selection cannot change the conditional
+null distribution of a confirmation p-value, so N8b tests exactly the property N8 was meant to
+test at G = 5,000.
+
+**Owner decision needed.** Whether N8b may stand in for N8 on G2/G3. Results are reported both
+ways.
