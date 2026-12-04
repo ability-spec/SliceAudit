@@ -40,6 +40,8 @@ The M0.1 data and split audit completed on 2026-11-01 using operator-supplied Ca
 
 **Simulation Gate (2026-11-30): NOT PASSED.** The household-cluster inference engine is now in `sliceaudit/`, cross-checked against R `clubSandwich` and `wildboottest`, and the frozen gate cells were run at 20,000 repetitions each. The confirmation tests stayed at or below nominal family-wise error in every evaluable cell, but the registered percentile-bootstrap interval undercovers at 200–300 households, and one frozen cell could not be evaluated. See [`research/m0/simulation/GATE_RESULTS.md`](research/m0/simulation/GATE_RESULTS.md) for the evidence and the owner decisions needed.
 
+**Revision R1 (2026-12-01): NOT PASSED, on one cell.** The owner approved the CR2/Satterthwaite t interval and the wild-cluster bootstrap as primary, and the gate was re-run on fresh seeds. Every rule passes except G2/G3 in N7, a cell that was too small to pass reliably even with an exact test. A well-powered re-run of N7 is proposed as R2. See [`research/m0/simulation/GATE_RESULTS_R1.md`](research/m0/simulation/GATE_RESULTS_R1.md).
+
 No model has been trained, no discovery or confirmation metrics have been calculated, and no ManimGX video has been rendered. The animation fixture is synthetic and labelled accordingly. M0.1 validates data preparation only; it does not yet validate SliceAudit's hidden-regression detection method.
 
 ## Design principles
@@ -67,6 +69,8 @@ research/m0/simulation/
   SIMULATION_GATE.md      Frozen gate criteria, cells, seeds and deviation log
   GATE_RESULTS.md         Decision and evidence from the frozen run
   GATE_TABLES.md          Full tables generated from results/*.json
+  SIMULATION_GATE_R1.md   Owner-approved revision R1 (primary CI and p-value), frozen before its run
+  GATE_RESULTS_R1.md      R1 decision and evidence; GATE_TABLES_R1.md and results/R1/ hold the data
   run_gate.py             Runs the gate cells (resumable); make_report.py renders the tables
   crosscheck_*.py         Independent checks against R clubSandwich and wildboottest
 
@@ -126,8 +130,8 @@ The statistical core needs only NumPy and SciPy and never reads PUMS data itself
 ```powershell
 uv run python -m unittest discover -s tests
 uv run python research/m0/simulation/run_gate.py --cells N1 V1 --reps 200   # smoke run, minutes
-uv run python research/m0/simulation/run_gate.py --workers 4               # full gate, hours
-uv run python research/m0/simulation/make_report.py
+uv run python research/m0/simulation/run_gate.py --revision R1 --workers 4 # full gate, hours
+uv run python research/m0/simulation/make_report.py --revision R1
 ```
 
 The full gate took about 1.5 hours on 4 CPU cores. It is CPU-only, and completed chunks are cached under `research/m0/simulation/.work/`, so an interrupted run resumes where it stopped.

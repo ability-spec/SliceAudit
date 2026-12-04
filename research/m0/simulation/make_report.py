@@ -108,9 +108,9 @@ def main() -> None:
                          f"{pct(e['power_per_selected_alternative'], 1)} |")
 
     lines += ["", f"## Coverage cells (G4 judged on the {primary_name}, 95%)", "",
-              "| Cell | Design | Slice | True Delta | Evaluated | Coverage (95% CI) | "
-              "Miss low / high | CR2-t coverage (lower bound) | Mean width | G4 |",
-              "|---|---|---|---:|---:|---|---|---|---:|:-:|"]
+              "| Cell | Design | Slice | True Delta | Evaluated | Primary coverage (95% CI) | "
+              "Primary miss low / high | Primary mean width | Other interval coverage | G4 |",
+              "|---|---|---|---:|---:|---|---|---:|---:|:-:|"]
     cr2_interval_ok = True
     for c in COVER:
         r = covers[c]
@@ -121,12 +121,18 @@ def main() -> None:
             k2 = round(e["cr2_t_coverage"] * e["evaluated"])
             lb2 = cp_lower(k2, e["evaluated"])
             cr2_interval_ok = cr2_interval_ok and lb2 >= 0.94
+            if revision == "R1":
+                prim = (e["cr2_t_coverage"], e["cr2_t_coverage_ci"], e["cr2_miss_low"],
+                        e["cr2_miss_high"], e["mean_cr2_width"])
+                other = f"boot {pct(e['boot_coverage'])}"
+            else:
+                prim = (e["boot_coverage"], e["boot_coverage_ci"], e["boot_miss_low"],
+                        e["boot_miss_high"], e["mean_boot_width"])
+                other = f"CR2-t {pct(e['cr2_t_coverage'])} (lower {pct(lb2)})"
             lines.append("| " + " | ".join(head + [
                 s, f"{e['true_delta']:+.2f}", f"{e['evaluated']:,}",
-                f"{pct(e['boot_coverage'])} ({ci(e['boot_coverage_ci'])})",
-                f"{e['boot_miss_low']} / {e['boot_miss_high']}",
-                f"{pct(e['cr2_t_coverage'])} ({pct(lb2)})",
-                f"{e['mean_boot_width']:.4f}", "pass" if e["G4"] else "**fail**"]) + " |")
+                f"{pct(prim[0])} ({ci(prim[1])})", f"{prim[2]} / {prim[3]}", f"{prim[4]:.4f}",
+                other, "pass" if e["G4"] else "**fail**"]) + " |")
 
     # Decision, literal and with deviation D1.
     def method_passes(m, cells):

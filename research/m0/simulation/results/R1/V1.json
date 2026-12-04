@@ -1,0 +1,185 @@
+{
+  "cell": "V1",
+  "kind": "coverage",
+  "design": {
+    "G": 300,
+    "icc": 0.15,
+    "rho_o": 0.5,
+    "rho_m": 0.5,
+    "sizes": "moderate",
+    "q": 0.1,
+    "prevalence": [
+      0.45,
+      0.4,
+      0.35,
+      0.35,
+      0.3,
+      0.3
+    ],
+    "effects": {
+      "S-A": [
+        -0.02,
+        0.0,
+        -0.02,
+        0.0,
+        -0.02,
+        0.0
+      ],
+      "S-B": [
+        0.0,
+        -0.02,
+        0.0,
+        -0.02,
+        0.0,
+        -0.02
+      ]
+    }
+  },
+  "reps": 20000,
+  "primary_interval": "cr2",
+  "slices": {
+    "s0": {
+      "true_delta": -0.02,
+      "evaluated": 20000,
+      "boot_coverage": 0.9428,
+      "boot_coverage_ci": [
+        0.9394916791875808,
+        0.9459788547049595
+      ],
+      "boot_miss_low": 617,
+      "boot_miss_high": 527,
+      "cr2_t_coverage": 0.94915,
+      "mean_boot_width": 0.0777693530866814,
+      "cr2_t_coverage_ci": [
+        0.9460143652809526,
+        0.9521542362447573
+      ],
+      "cr2_miss_low": 552,
+      "cr2_miss_high": 465,
+      "cr2_degenerate": 0,
+      "mean_cr2_width": 0.07884060896039449,
+      "G4": true
+    },
+    "s1": {
+      "true_delta": 0.0,
+      "evaluated": 20000,
+      "boot_coverage": 0.9512,
+      "boot_coverage_ci": [
+        0.9481228212515335,
+        0.9541451527996377
+      ],
+      "boot_miss_low": 469,
+      "boot_miss_high": 507,
+      "cr2_t_coverage": 0.9496,
+      "mean_boot_width": 0.08112364110565283,
+      "cr2_t_coverage_ci": [
+        0.9464770767838789,
+        0.9525913871725401
+      ],
+      "cr2_miss_low": 489,
+      "cr2_miss_high": 519,
+      "cr2_degenerate": 0,
+      "mean_cr2_width": 0.08230911130220847,
+      "G4": true
+    },
+    "s2": {
+      "true_delta": -0.02,
+      "evaluated": 20000,
+      "boot_coverage": 0.9435,
+      "boot_coverage_ci": [
+        0.9402101349530838,
+        0.9466601866637046
+      ],
+      "boot_miss_low": 559,
+      "boot_miss_high": 571,
+      "cr2_t_coverage": 0.95035,
+      "mean_boot_width": 0.08726214155865385,
+      "cr2_t_coverage_ci": [
+        0.9472484117764591,
+        0.9533198226895089
+      ],
+      "cr2_miss_low": 493,
+      "cr2_miss_high": 500,
+      "cr2_degenerate": 0,
+      "mean_cr2_width": 0.08866775610816387,
+      "G4": true
+    },
+    "s3": {
+      "true_delta": 0.0,
+      "evaluated": 20000,
+      "boot_coverage": 0.95255,
+      "boot_coverage_ci": [
+        0.9495121056440675,
+        0.9554554540598124
+      ],
+      "boot_miss_low": 462,
+      "boot_miss_high": 487,
+      "cr2_t_coverage": 0.9508,
+      "mean_boot_width": 0.08619924428871635,
+      "cr2_t_coverage_ci": [
+        0.9477113036726493,
+        0.9537567929706235
+      ],
+      "cr2_miss_low": 486,
+      "cr2_miss_high": 498,
+      "cr2_degenerate": 0,
+      "mean_cr2_width": 0.08756419404503561,
+      "G4": true
+    },
+    "s4": {
+      "true_delta": -0.02,
+      "evaluated": 20000,
+      "boot_coverage": 0.94345,
+      "boot_coverage_ci": [
+        0.9401588121429572,
+        0.9466115246419666
+      ],
+      "boot_miss_low": 555,
+      "boot_miss_high": 576,
+      "cr2_t_coverage": 0.95165,
+      "mean_boot_width": 0.09382300338815924,
+      "cr2_t_coverage_ci": [
+        0.9485858447349307,
+        0.954581991304641
+      ],
+      "cr2_miss_low": 474,
+      "cr2_miss_high": 493,
+      "cr2_degenerate": 0,
+      "mean_cr2_width": 0.09546019355686328,
+      "G4": true
+    },
+    "s5": {
+      "true_delta": 0.0,
+      "evaluated": 20000,
+      "boot_coverage": 0.9533,
+      "boot_coverage_ci": [
+        0.9502842122305849,
+        0.9561831168635222
+      ],
+      "boot_miss_low": 486,
+      "boot_miss_high": 448,
+      "cr2_t_coverage": 0.9513,
+      "mean_boot_width": 0.09252984066300175,
+      "cr2_t_coverage_ci": [
+        0.9482257092713245,
+        0.9542422341194133
+      ],
+      "cr2_miss_low": 494,
+      "cr2_miss_high": 480,
+      "cr2_degenerate": 0,
+      "mean_cr2_width": 0.09417144697953811,
+      "G4": true
+    }
+  },
+  "pass": true,
+  "revision": "R1",
+  "frozen_rep_count": true,
+  "environment": {
+    "python": "3.13.18",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "platform": "Linux-6.18.44-fc-v1045-x86_64-with-glibc2.39"
+  },
+  "root_seed": 20261201,
+  "wall_seconds": 59.2
+}
