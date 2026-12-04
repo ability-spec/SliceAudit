@@ -165,6 +165,10 @@ def coverage_once(gen: Generator, settings: ReplaySettings, seed: np.random.Seed
             "boot_miss_low": int(truth < boot["lower"]),
             "boot_miss_high": int(truth > boot["upper"]),
             "cr2_cover": int((not cr2["degenerate"]) and cr2["lower"] <= truth <= cr2["upper"]),
+            "cr2_miss_low": int((not cr2["degenerate"]) and truth < cr2["lower"]),
+            "cr2_miss_high": int((not cr2["degenerate"]) and truth > cr2["upper"]),
+            "cr2_degenerate": int(cr2["degenerate"]),
+            "cr2_width": (cr2["upper"] - cr2["lower"]) if not cr2["degenerate"] else 0.0,
             "boot_width": boot["upper"] - boot["lower"],
         }
     return res

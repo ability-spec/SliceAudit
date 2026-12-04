@@ -47,7 +47,11 @@ from sliceaudit.simulation.replay import (  # noqa: E402
     replay_once,
 )
 
-ROOT_SEED = 20261130
+# Root seed and primary interval per gate revision (SIMULATION_GATE.md, SIMULATION_GATE_R1.md).
+REVISIONS = {
+    "original": {"root_seed": 20261130, "primary_interval": "boot", "subdir": ""},
+    "R1": {"root_seed": 20261201, "primary_interval": "cr2", "subdir": "R1"},
+}
 FROZEN_REPS = 20_000
 ALPHA = 0.05
 G1_MAX_UPPER = 0.055
@@ -87,11 +91,11 @@ def clopper_pearson(k: int, n: int, level: float = 0.95) -> tuple[float, float]:
     return lo, hi
 
 
-def _seed(index: int, rep: int) -> np.random.SeedSequence:
-    return np.random.SeedSequence(ROOT_SEED, spawn_key=(index, rep))
+def _seed(root: int, index: int, rep: int) -> np.random.SeedSequence:
+    return np.random.SeedSequence(root, spawn_key=(index, rep))
 
 
-def _null_chunk(cell: str, start: int, stop: int) -> dict:
+def _null_chunk(cell: str, start: int, stop: int, root: int) -> dict:
     index, design = NULL_CELLS[cell]
     gen = Generator(design)
     settings = ReplaySettings()
@@ -100,7 +104,7 @@ def _null_chunk(cell: str, start: int, stop: int) -> dict:
            "methods": {m: {} for m in METHODS}}
     for rep in range(start, stop):
         once = prespecified_once if cell in PRESPECIFIED_CELLS else replay_once
-        out = once(gen, settings, _seed(index, rep))
+        out = once(gen, settings, _seed(root, index, rep))
         acc["reps"] += 1
         acc["family_size_sum"] += out["family_size"]
         acc["empty_family"] += int(out["family_size"] == 0)
@@ -114,13 +118,13 @@ def _null_chunk(cell: str, start: int, stop: int) -> dict:
     return acc
 
 
-def _coverage_chunk(cell: str, start: int, stop: int) -> dict:
+def _coverage_chunk(cell: str, start: int, stop: int, root: int) -> dict:
     index, design = COVERAGE_CELLS[cell]
     gen = Generator(design)
     settings = ReplaySettings()
     acc: dict = {"reps": 0, "slices": {}}
     for rep in range(start, stop):
-        out = coverage_once(gen, settings, _seed(index, rep))
+        out = coverage_once(gen, settings, _seed(root, index, rep))
         acc["reps"] += 1
         for sl, vals in out.items():
             tgt = acc["slices"].setdefault(sl, {})
@@ -139,7 +143,7 @@ def _merge(a: dict, b: dict) -> dict:
     return out
 
 
-def run_cell(cell: str, reps: int, chunk: int, workers: int, work_dir: Path) -> dict:
+def run_cell(cell: str, reps: int, chunk: int, workers: int, work_dir: Path, root: int) -> dict:
     kind = "null" if cell in NULL_CELLS else "coverage"
     fn = _null_chunk if kind == "null" else _coverage_chunk
     cache = work_dir / f"{cell}_{reps}"
@@ -155,7 +159,7 @@ def run_cell(cell: str, reps: int, chunk: int, workers: int, work_dir: Path) -> 
     t0 = time.time()
     if todo:
         with ProcessPoolExecutor(max_workers=workers) as pool:
-            futs = {pool.submit(fn, cell, s, e): p for s, e, p in todo}
+            futs = {pool.submit(fn, cell, s, e, root): p for s, e, p in todo}
             for fut in as_completed(futs):
                 res = fut.result()
                 futs[fut].write_text(json.dumps(res))
@@ -204,10 +208,10 @@ def summarise_null(cell: str, raw: dict) -> dict:
     return res
 
 
-def summarise_coverage(cell: str, raw: dict) -> dict:
+def summarise_coverage(cell: str, raw: dict, primary: str = "boot") -> dict:
     _, design = COVERAGE_CELLS[cell]
     res = {"cell": cell, "kind": "coverage", "design": _design_dict(design),
-           "reps": raw["reps"], "slices": {}}
+           "reps": raw["reps"], "primary_interval": primary, "slices": {}}
     ok = True
     for sl in sorted(raw["slices"]):
         v = raw["slices"][sl]
@@ -221,8 +225,13 @@ def summarise_coverage(cell: str, raw: dict) -> dict:
             "boot_miss_low": v.get("boot_miss_low", 0), "boot_miss_high": v.get("boot_miss_high", 0),
             "cr2_t_coverage": v.get("cr2_cover", 0) / n_eval if n_eval else float("nan"),
             "mean_boot_width": v.get("boot_width", 0.0) / n_eval if n_eval else float("nan"),
-            "G4": n_eval > 0 and ci[0] >= G4_MIN_LOWER,
+            "cr2_t_coverage_ci": clopper_pearson(v.get("cr2_cover", 0), n_eval),
+            "cr2_miss_low": v.get("cr2_miss_low", 0), "cr2_miss_high": v.get("cr2_miss_high", 0),
+            "cr2_degenerate": v.get("cr2_degenerate", 0),
+            "mean_cr2_width": v.get("cr2_width", 0.0) / n_eval if n_eval else float("nan"),
         }
+        primary_ci = entry["boot_coverage_ci"] if primary == "boot" else entry["cr2_t_coverage_ci"]
+        entry["G4"] = n_eval > 0 and primary_ci[0] >= G4_MIN_LOWER
         ok = ok and entry["G4"]
         res["slices"][sl] = entry
     res["pass"] = ok
@@ -242,21 +251,27 @@ def main() -> None:
     ap.add_argument("--reps", type=int, default=FROZEN_REPS)
     ap.add_argument("--chunk", type=int, default=250)
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
-    ap.add_argument("--work-dir", type=Path, default=HERE / ".work")
-    ap.add_argument("--out-dir", type=Path, default=HERE / "results")
+    ap.add_argument("--revision", choices=sorted(REVISIONS), default="R1")
+    ap.add_argument("--work-dir", type=Path, default=None)
+    ap.add_argument("--out-dir", type=Path, default=None)
     args = ap.parse_args()
+    rev = REVISIONS[args.revision]
+    root = rev["root_seed"]
+    args.work_dir = args.work_dir or HERE / ".work" / rev["subdir"]
+    args.out_dir = args.out_dir or HERE / "results" / rev["subdir"]
 
     frozen = args.reps == FROZEN_REPS
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for cell in args.cells:
         t0 = time.time()
-        raw = run_cell(cell, args.reps, args.chunk, args.workers, args.work_dir)
+        raw = run_cell(cell, args.reps, args.chunk, args.workers, args.work_dir, root)
         summary = (summarise_null(cell, raw) if cell in NULL_CELLS
-                   else summarise_coverage(cell, raw))
+                   else summarise_coverage(cell, raw, rev["primary_interval"]))
+        summary["revision"] = args.revision
         summary["frozen_rep_count"] = frozen
         summary["environment"] = {"python": platform.python_version(), "numpy": np.__version__,
                                   "scipy": scipy.__version__, "platform": platform.platform()}
-        summary["root_seed"] = ROOT_SEED
+        summary["root_seed"] = root
         summary["wall_seconds"] = round(time.time() - t0, 1)
         if frozen:
             (args.out_dir / f"{cell}.json").write_text(json.dumps(summary, indent=2) + "\n")
@@ -264,8 +279,9 @@ def main() -> None:
                       round(v["marginal_alpha"], 4), round(v["marginal_alpha_over_6"], 5),
                       v["pass"]) for m, v in summary["methods"].items()}
                  if cell in NULL_CELLS else
-                 {s: (round(v["boot_coverage"], 4), [round(x, 4) for x in v["boot_coverage_ci"]],
-                      round(v["cr2_t_coverage"], 4)) for s, v in summary["slices"].items()})
+                 {s: (round(v["boot_coverage"], 4), round(v["cr2_t_coverage"], 4),
+                      [round(x, 4) for x in v["cr2_t_coverage_ci"]], v["G4"])
+                  for s, v in summary["slices"].items()})
         print(cell, summary["wall_seconds"], "s", json.dumps(brief), flush=True)
 
 
