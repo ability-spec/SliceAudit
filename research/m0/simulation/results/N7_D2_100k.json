@@ -1,0 +1,128 @@
+{
+  "cell": "N7",
+  "kind": "null",
+  "design": {
+    "G": 1000,
+    "icc": 0.15,
+    "rho_o": 0.5,
+    "rho_m": 0.5,
+    "sizes": "moderate",
+    "q": 0.1,
+    "prevalence": [
+      0.45,
+      0.4,
+      0.35,
+      0.35,
+      0.3,
+      0.3
+    ],
+    "effects": {
+      "S-A": [
+        -0.02,
+        0.0,
+        -0.02,
+        0.0,
+        -0.02,
+        0.0
+      ],
+      "S-B": [
+        0.0,
+        -0.02,
+        0.0,
+        -0.02,
+        0.0,
+        -0.02
+      ]
+    }
+  },
+  "reps": 100000,
+  "mean_family_size": 5.71378,
+  "empty_family_share": 3e-05,
+  "null_tests": 37416,
+  "alternative_tests": 533962,
+  "ineligible_at_confirmation": 0,
+  "methods": {
+    "cr1": {
+      "fwer": 0.00668,
+      "fwer_ci": [
+        0.006184479133800039,
+        0.007204450071031551
+      ],
+      "fwer_count": 668,
+      "marginal_alpha": 0.051127859739149024,
+      "marginal_alpha_ci": [
+        0.0489176214897294,
+        0.05340809014874284
+      ],
+      "marginal_alpha_count": 1913,
+      "marginal_alpha_over_6": 0.00807141329912337,
+      "marginal_alpha_over_6_ci": [
+        0.007189755814805437,
+        0.009030649933379771
+      ],
+      "marginal_alpha_over_6_count": 302,
+      "degenerate": 0,
+      "G1": true,
+      "G2": true,
+      "G3": true,
+      "power_any_selected_alternative": 0.630558916767503,
+      "power_per_selected_alternative": 0.2740794288732157,
+      "pass": true
+    },
+    "cr2": {
+      "fwer": 0.00664,
+      "fwer_ci": [
+        0.006145984190733998,
+        0.0071629484682178045
+      ],
+      "fwer_count": 664,
+      "marginal_alpha": 0.05104768013683986,
+      "marginal_alpha_ci": [
+        0.0488391045424893,
+        0.05332626080086981
+      ],
+      "marginal_alpha_count": 1910,
+      "marginal_alpha_over_6": 0.007884327560401968,
+      "marginal_alpha_over_6_ci": [
+        0.007013171637064066,
+        0.008833109252413067
+      ],
+      "marginal_alpha_over_6_count": 295,
+      "degenerate": 0,
+      "G1": true,
+      "G2": true,
+      "G3": true,
+      "power_any_selected_alternative": 0.6288988669660089,
+      "power_per_selected_alternative": 0.2729239159340927,
+      "pass": true
+    },
+    "wcr": {
+      "fwer": 0.00657,
+      "fwer_ci": [
+        0.006078629205883287,
+        0.0070903095224726055
+      ],
+      "fwer_count": 657,
+      "marginal_alpha": 0.050432969852469534,
+      "marginal_alpha_ci": [
+        0.048237192282047564,
+        0.052698851503148375
+      ],
+      "marginal_alpha_count": 1887,
+      "marginal_alpha_over_6": 0.007964507162711139,
+      "marginal_alpha_over_6_ci": [
+        0.007088835124933726,
+        0.008917784914580024
+      ],
+      "marginal_alpha_over_6_count": 298,
+      "degenerate": 0,
+      "G1": true,
+      "G2": true,
+      "G3": true,
+      "power_any_selected_alternative": 0.6225486764602938,
+      "power_per_selected_alternative": 0.268412358931909,
+      "pass": true
+    }
+  },
+  "note": "Deviation D2 precision extension; seeds 0-99,999 of seed index 6. Not used for the frozen gate decision."
+}

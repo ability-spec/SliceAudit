@@ -141,3 +141,19 @@ test at G = 5,000.
 
 **Owner decision needed.** Whether N8b may stand in for N8 on G2/G3. Results are reported both
 ways.
+
+### D2 (2026-11-30, after the frozen N7 result)
+
+**What was seen.** In N7 (G = 1,000, partial null) discovery mostly selects alternatives, so the
+20,000 repetitions produced only 7,514 true-null confirmation tests. CR1 and CR2 rejected 385 of
+them at 0.05 (5.12%, interval 4.64%–5.65%) and fail G2 on the upper bound; WCR rejected 372
+(4.95%, upper 5.47%) and passes.
+
+**What is added.** A precision extension: N7 re-run at 100,000 repetitions (seeds 0-99,999 of
+the same seed index, so the frozen 20,000 are its first fifth). It is reported to show whether
+the CR1/CR2 failure is inflation or Monte Carlo imprecision. **It does not change the frozen
+decision**, which uses the 20,000-repetition result only.
+
+**Result (recorded after the run).** 37,416 null tests. Size at 0.05: CR1 5.11%
+(4.89%–5.34%), CR2 5.11% (4.88%–5.33%), `wcr` 5.04% (4.82%–5.27%). All three meet G1–G3 at
+this precision.

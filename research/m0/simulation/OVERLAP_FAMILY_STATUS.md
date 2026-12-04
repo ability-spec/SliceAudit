@@ -1,5 +1,10 @@
 # Overlapping-slice and selection-replay calibration status
 
+> **Superseded 2026-11-30 by [`GATE_RESULTS.md`](GATE_RESULTS.md)**, the frozen 20,000-repetition
+> run of the criteria in [`SIMULATION_GATE.md`](SIMULATION_GATE.md), using the inference engine
+> now committed in `sliceaudit/`. The screening results below came from an uncommitted local
+> package and are kept as history only.
+
 **Updated:** 2026-11-25  
 **Overall Simulation Gate:** **NOT PASSED**. The new results below are synthetic screening, not final calibration.
 
