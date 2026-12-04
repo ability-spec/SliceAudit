@@ -119,7 +119,10 @@ statistics:
       purpose: context_only_not_confirmatory
       rng_seed_and_ordering: "deterministic over sorted household IDs"
   confirmation:
-    primary_test_candidate: cluster_robust_Wald_t_on_person_weighted_paired_difference
+    primary_test: null_restricted_household_wild_cluster_bootstrap_t  # revision R1, owner-approved 2026-12-01
+    primary_test_candidate_superseded: cluster_robust_Wald_t_on_person_weighted_paired_difference  # now secondary (cr1)
+    secondary_tests: [cr1_wald_t_G_minus_1_df, cr2_satterthwaite_t]
+    revision_record: research/m0/simulation/SIMULATION_GATE_R1.md
     alternative: "Delta_S < 0"
     cluster_id: SERIALNO
     cluster_score: "U_g = sum of per-person paired correctness differences in slice S for household g"
@@ -130,8 +133,8 @@ statistics:
     bootstrap_replicates: 9999
     bootstrap_weight_distribution: Rademacher
     bootstrap_p_value: "one-sided lower tail with plus-one correction"
-    finite_sample_correction: "TODO(before_G0; specify exact studentization and null imposition)"
-    rng_seed_and_ordering: "TODO(before_G0; deterministic over sorted cluster IDs)"
+    finite_sample_correction: "R1: null imposed by restricted scores U_g (Delta_0 = 0); each replicate studentized with CR1 G_S/(G_S-1) using unrestricted replicate residuals; ties with t_obs (relative tolerance 1e-9) count against rejection; p = (1 + #{t* <= t_obs}) / (B + 1)"
+    rng_seed_and_ordering: "R1 contract: weights drawn with rng.integers(0, 2, int8) in blocks of 1024 rows over all households sorted by SERIALNO, one weight per household shared by the family; production seed TODO(owner) before opening confirmation"
     minimum_clusters: "TODO(owner/reviewer; provisional guardrail 30, justify by simulation)"
     person_level_exact_mcnemar: sensitivity_only_not_confirmatory
     multiplicity: Holm
@@ -139,7 +142,8 @@ statistics:
     alpha_base: 0.05
     alpha_attempt: "0.05 / attempt_index"
   confidence_intervals:
-    primary: household_cluster_bootstrap
+    primary: cr2_satterthwaite_t_interval_two_sided_95  # revision R1, owner-approved 2026-12-01
+    superseded_primary: household_cluster_bootstrap_percentile  # undercovered at 200-300 households; now secondary
     target: person_weighted_paired_accuracy_difference
     coverage_simulation_required: true
   retraining_noise:
@@ -160,7 +164,7 @@ owner_todos:
   model_input_features: "TODO(owner)"
   constant_dollar_sensitivity: "TODO(owner): decide whether to preregister ADJINC-based sensitivity and single reference year"
   fixed_common_threshold_sensitivity: "TODO(owner)"
-  cluster_test_calibration: "TODO(owner/reviewer): approve wild-cluster bootstrap specification and simulation acceptance criteria before G0"
+  cluster_test_calibration: "Specification and acceptance criteria approved as revision R1 on 2026-12-01 (research/m0/simulation/SIMULATION_GATE_R1.md); gate outcome recorded in GATE_RESULTS_R1.md"
 
 m0_1:
   train_models: false
