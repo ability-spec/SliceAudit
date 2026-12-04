@@ -1,0 +1,130 @@
+{
+  "cell": "N4",
+  "kind": "null",
+  "design": {
+    "G": 300,
+    "icc": 0.3,
+    "rho_o": 0.5,
+    "rho_m": 1.0,
+    "sizes": "moderate",
+    "q": 0.1,
+    "prevalence": [
+      0.45,
+      0.4,
+      0.35,
+      0.35,
+      0.3,
+      0.3
+    ],
+    "effects": {
+      "S-A": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "S-B": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "reps": 20000,
+  "mean_family_size": 3.9566,
+  "empty_family_share": 0.0368,
+  "null_tests": 79132,
+  "alternative_tests": 0,
+  "ineligible_at_confirmation": 1356,
+  "methods": {
+    "cr1": {
+      "fwer": 0.03945,
+      "fwer_ci": [
+        0.03679429369911268,
+        0.04224062470736917
+      ],
+      "fwer_count": 789,
+      "marginal_alpha": 0.050573724915331346,
+      "marginal_alpha_ci": [
+        0.049057165016680324,
+        0.05212334052198627
+      ],
+      "marginal_alpha_count": 4002,
+      "marginal_alpha_over_6": 0.0070388717585806,
+      "marginal_alpha_over_6_ci": [
+        0.006468192700005624,
+        0.007646126877617377
+      ],
+      "marginal_alpha_over_6_count": 557,
+      "degenerate": 0,
+      "G1": true,
+      "G2": true,
+      "G3": true,
+      "pass": true
+    },
+    "cr2": {
+      "fwer": 0.03765,
+      "fwer_ci": [
+        0.03505435516846487,
+        0.040381127447755974
+      ],
+      "fwer_count": 753,
+      "marginal_alpha": 0.04960066723954911,
+      "marginal_alpha_ci": [
+        0.04809812728402947,
+        0.05113633613750521
+      ],
+      "marginal_alpha_count": 3925,
+      "marginal_alpha_over_6": 0.006659758378405702,
+      "marginal_alpha_over_6_ci": [
+        0.0061048908435791084,
+        0.00725124439778757
+      ],
+      "marginal_alpha_over_6_count": 527,
+      "degenerate": 0,
+      "G1": true,
+      "G2": true,
+      "G3": true,
+      "pass": true
+    },
+    "wcr": {
+      "fwer": 0.0416,
+      "fwer_ci": [
+        0.038874541559771984,
+        0.04445970649477234
+      ],
+      "fwer_count": 832,
+      "marginal_alpha": 0.04774301167669211,
+      "marginal_alpha_ci": [
+        0.04626768846812338,
+        0.04925160380248907
+      ],
+      "marginal_alpha_count": 3778,
+      "marginal_alpha_over_6": 0.007582267603497953,
+      "marginal_alpha_over_6_ci": [
+        0.006989665240434762,
+        0.008211387151261068
+      ],
+      "marginal_alpha_over_6_count": 600,
+      "degenerate": 0,
+      "G1": true,
+      "G2": true,
+      "G3": true,
+      "pass": true
+    }
+  },
+  "frozen_rep_count": true,
+  "environment": {
+    "python": "3.13.18",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39"
+  },
+  "root_seed": 20261130,
+  "wall_seconds": 94.3
+}

@@ -38,6 +38,8 @@ SliceAudit is intended to do more than flag a small group with a worse score. It
 
 The M0.1 data and split audit completed on 2026-11-01 using operator-supplied California ACS PUMS 2016 and 2017 archives in fully offline mode. The safe ACSIncome artifacts contain 190,187 eligible train/validation people for 2016 and 116,092 for 2017. Source and artifact SHA-256 values are recorded, but the local archives were not verified against upstream Census checksums. See [`research/m0/01_data_report.md`](research/m0/01_data_report.md) for findings and limitations, and [`research/m0/ENV.md`](research/m0/ENV.md) for the dated execution history.
 
+**Simulation Gate (2026-11-30): NOT PASSED.** The household-cluster inference engine is now in `sliceaudit/`, cross-checked against R `clubSandwich` and `wildboottest`, and the frozen gate cells were run at 20,000 repetitions each. The confirmation tests stayed at or below nominal family-wise error in every evaluable cell, but the registered percentile-bootstrap interval undercovers at 200–300 households, and one frozen cell could not be evaluated. See [`research/m0/simulation/GATE_RESULTS.md`](research/m0/simulation/GATE_RESULTS.md) for the evidence and the owner decisions needed.
+
 No model has been trained, no discovery or confirmation metrics have been calculated, and no ManimGX video has been rendered. The animation fixture is synthetic and labelled accordingly. M0.1 validates data preparation only; it does not yet validate SliceAudit's hidden-regression detection method.
 
 ## Design principles
@@ -52,6 +54,22 @@ No model has been trained, no discovery or confirmation metrics have been calcul
 ## Repository map
 
 ```text
+sliceaudit/
+  inference.py            Cluster scores, CR1, CR2/Satterthwaite, wild-cluster bootstrap-t,
+                          household bootstrap CI, Holm, labelled sensitivities
+  selection.py            Discovery screening, greedy Jaccard selection, selection.json commit,
+                          hash-verified one-shot confirmation, attempt ledger
+  simulation/             Synthetic household-clustered generator and gate replay
+
+tests/                    Engine, selection/firewall and generator unit tests
+
+research/m0/simulation/
+  SIMULATION_GATE.md      Frozen gate criteria, cells, seeds and deviation log
+  GATE_RESULTS.md         Decision and evidence from the frozen run
+  GATE_TABLES.md          Full tables generated from results/*.json
+  run_gate.py             Runs the gate cells (resumable); make_report.py renders the tables
+  crosscheck_*.py         Independent checks against R clubSandwich and wildboottest
+
 research/m0/
   PROTOCOL_REVISIONS.md   Statistical and data-firewall decisions required before M0.2
   prereg.yaml             Preregistration draft; unresolved owner decisions remain TODOs
@@ -100,6 +118,19 @@ files against an upstream checksum, so the operator is responsible for the downl
 The preparation script assigns households using a salted SHA-256 hash of `SERIALNO` before applying the Folktables task filter. Raw PUMS data is either downloaded by Folktables or staged from the exact Census archives supplied with `--raw-dir`; only train/validation rows are passed into `adult_filter`, `ACSIncome.df_to_pandas`, or task-level diagnostic summaries. Offline staging accepts only the expected year-specific CSV or `csv_pca.zip` containing that exact CSV member. Discovery and confirmation feature/outcome values are not analyzed at M0.1.
 
 The script writes a household split manifest and checksum, train/validation-only ACSIncome Parquet datasets for each year (with SERIALNO, SPORDER, PWGTP, ST, ADJINC, split, features, and target), checksums for those datasets, a runtime copy of the Folktables task definition, an environment record, and a train/validation-only report. It intentionally fails if Folktables or PyArrow is missing; it does not substitute another dataset or silently fall back to CSV.
+
+## Inference engine and Simulation Gate
+
+The statistical core needs only NumPy and SciPy and never reads PUMS data itself.
+
+```powershell
+uv run python -m unittest discover -s tests
+uv run python research/m0/simulation/run_gate.py --cells N1 V1 --reps 200   # smoke run, minutes
+uv run python research/m0/simulation/run_gate.py --workers 4               # full gate, hours
+uv run python research/m0/simulation/make_report.py
+```
+
+The full gate took about 1.5 hours on 4 CPU cores. It is CPU-only, and completed chunks are cached under `research/m0/simulation/.work/`, so an interrupted run resumes where it stopped.
 
 ## ManimGX proof of concept
 

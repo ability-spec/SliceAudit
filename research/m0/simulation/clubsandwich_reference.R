@@ -1,0 +1,8 @@
+suppressMessages(library(clubSandwich))
+args <- commandArgs(TRUE)
+df <- read.csv(args[1])
+fit <- lm(d ~ 1, data = df)
+v <- vcovCR(fit, cluster = df$hh, type = "CR2")
+ct <- coef_test(fit, vcov = v, test = "Satterthwaite")
+v1 <- vcovCR(fit, cluster = df$hh, type = "CR1")
+cat(sprintf("%.15g,%.15g,%.15g,%.15g\n", ct$SE, ct$df_Satt, ct$tstat, sqrt(as.numeric(v1))))
