@@ -58,6 +58,8 @@ G1_MAX_UPPER = 0.055
 G2_MAX_UPPER = 0.055
 G3_MAX_POINT = 1.2 * ALPHA / 6
 G4_MIN_LOWER = 0.94
+REPLICATION_BOOTSTRAP_DRAWS = 9_999
+REPLICATION_BOOTSTRAP_BATCH = 128
 PARTIAL = {"S-A": PARTIAL_A, "S-B": PARTIAL_B}
 
 NULL_CELLS = {
@@ -91,6 +93,50 @@ def clopper_pearson(k: int, n: int, level: float = 0.95) -> tuple[float, float]:
     return lo, hi
 
 
+def replication_cluster_bootstrap_ci(
+    rows: list[dict], method: str, count_key: str, *, draws: int = REPLICATION_BOOTSTRAP_DRAWS,
+    seed: int = 0,
+) -> tuple[float, float]:
+    """Percentile CI for a pooled null-test rate, resampling whole simulation replications.
+
+    Null tests within one replay share discovery/selection and confirmation data, so they are
+    not independent Bernoulli observations. The independent Monte Carlo units are replay
+    replications. Each bootstrap draw resamples those units and recomputes the ratio of total
+    rejections to total null tests, preserving all within-replication dependence and weighting
+    replications by their number of selected null tests.
+    """
+    if draws < 1:
+        raise ValueError("draws must be positive")
+    if not rows:
+        return float("nan"), float("nan")
+    ordered = sorted(rows, key=lambda row: row["rep"])
+    denominators = np.asarray([row["n_null"] for row in ordered], dtype=np.int64)
+    numerators = np.asarray(
+        [row["methods"][method][count_key] for row in ordered], dtype=np.int64
+    )
+    if np.any(denominators < 0) or np.any(numerators < 0) or np.any(numerators > denominators):
+        raise ValueError("replication counts must satisfy 0 <= rejections <= null tests")
+    if int(denominators.sum()) == 0:
+        return float("nan"), float("nan")
+
+    rng = np.random.default_rng(seed)
+    rates = np.empty(draws, dtype=np.float64)
+    n_reps = len(ordered)
+    for start in range(0, draws, REPLICATION_BOOTSTRAP_BATCH):
+        stop = min(draws, start + REPLICATION_BOOTSTRAP_BATCH)
+        sampled = rng.integers(0, n_reps, size=(stop - start, n_reps))
+        den = denominators[sampled].sum(axis=1)
+        num = numerators[sampled].sum(axis=1)
+        rates[start:stop] = np.divide(
+            num, den, out=np.full(stop - start, np.nan, dtype=np.float64), where=den > 0
+        )
+    finite = rates[np.isfinite(rates)]
+    if finite.size == 0:
+        return float("nan"), float("nan")
+    lo, hi = np.quantile(finite, [0.025, 0.975])
+    return float(lo), float(hi)
+
+
 def _seed(root: int, index: int, rep: int) -> np.random.SeedSequence:
     return np.random.SeedSequence(root, spawn_key=(index, rep))
 
@@ -101,7 +147,7 @@ def _null_chunk(cell: str, start: int, stop: int, root: int) -> dict:
     settings = ReplaySettings()
     acc = {"reps": 0, "family_size_sum": 0, "empty_family": 0, "n_null": 0, "n_alt": 0,
            "reps_with_alt": 0, "ineligible_at_confirmation": 0,
-           "methods": {m: {} for m in METHODS}}
+           "methods": {m: {} for m in METHODS}, "replicate_rows": []}
     for rep in range(start, stop):
         once = prespecified_once if cell in PRESPECIFIED_CELLS else replay_once
         out = once(gen, settings, _seed(root, index, rep))
@@ -112,6 +158,19 @@ def _null_chunk(cell: str, start: int, stop: int, root: int) -> dict:
         acc["n_alt"] += out["n_alt"]
         acc["reps_with_alt"] += int(out["n_alt"] > 0)
         acc["ineligible_at_confirmation"] += out.get("n_ineligible_at_confirmation", 0)
+        acc["replicate_rows"].append({
+            "rep": rep,
+            "n_null": out["n_null"],
+            "methods": {
+                m: {
+                    "null_raw_reject_alpha": out["methods"][m].get("null_raw_reject_alpha", 0),
+                    "null_raw_reject_alpha_over_6": out["methods"][m].get(
+                        "null_raw_reject_alpha_over_6", 0
+                    ),
+                }
+                for m in METHODS
+            },
+        })
         for m in METHODS:
             for key, val in out["methods"][m].items():
                 acc["methods"][m][key] = acc["methods"][m].get(key, 0) + val
@@ -138,6 +197,8 @@ def _merge(a: dict, b: dict) -> dict:
     for key, val in b.items():
         if isinstance(val, dict):
             out[key] = _merge(out.get(key, {}), val)
+        elif isinstance(val, list):
+            out[key] = out.get(key, []) + val
         else:
             out[key] = out.get(key, 0) + val
     return out
@@ -146,7 +207,8 @@ def _merge(a: dict, b: dict) -> dict:
 def run_cell(cell: str, reps: int, chunk: int, workers: int, work_dir: Path, root: int) -> dict:
     kind = "null" if cell in NULL_CELLS else "coverage"
     fn = _null_chunk if kind == "null" else _coverage_chunk
-    cache = work_dir / f"{cell}_{reps}"
+    # Old cache chunks do not contain per-replication counts.
+    cache = work_dir / f"{cell}_{reps}_repcluster_v1"
     cache.mkdir(parents=True, exist_ok=True)
     todo, parts = [], []
     for start in range(0, reps, chunk):
@@ -167,11 +229,19 @@ def run_cell(cell: str, reps: int, chunk: int, workers: int, work_dir: Path, roo
     total: dict = {}
     for p in parts:
         total = _merge(total, p)
+    if kind == "null":
+        total["replicate_rows"] = sorted(total.get("replicate_rows", []), key=lambda row: row["rep"])
+        if len(total["replicate_rows"]) != reps:
+            raise RuntimeError(
+                f"expected {reps} replication rows for {cell}, got {len(total['replicate_rows'])}"
+            )
+        if len({row["rep"] for row in total["replicate_rows"]}) != reps:
+            raise RuntimeError(f"duplicate replication IDs in cached chunks for {cell}")
     total["wall_seconds_this_session"] = round(time.time() - t0, 1)
     return total
 
 
-def summarise_null(cell: str, raw: dict) -> dict:
+def summarise_null(cell: str, raw: dict, *, bootstrap_seed: int = 0) -> dict:
     _, design = NULL_CELLS[cell]
     R = raw["reps"]
     res = {"cell": cell, "kind": "null", "design": _design_dict(design), "reps": R,
@@ -185,18 +255,26 @@ def summarise_null(cell: str, raw: dict) -> dict:
         r05 = c.get("null_raw_reject_alpha", 0)
         r6 = c.get("null_raw_reject_alpha_over_6", 0)
         fw_ci = clopper_pearson(fw, R)
+        # Keep the historical iid interval as a legacy diagnostic. The candidate G2
+        # interval resamples independent replay replications, not dependent slice tests.
         m05_ci = clopper_pearson(r05, raw["n_null"])
+        m05_rep_ci = replication_cluster_bootstrap_ci(
+            raw["replicate_rows"], m, "null_raw_reject_alpha", seed=bootstrap_seed
+        )
         m6_ci = clopper_pearson(r6, raw["n_null"])
         m6_point = r6 / raw["n_null"] if raw["n_null"] else float("nan")
         entry = {
             "fwer": fw / R, "fwer_ci": fw_ci, "fwer_count": fw,
             "marginal_alpha": r05 / raw["n_null"] if raw["n_null"] else float("nan"),
             "marginal_alpha_ci": m05_ci, "marginal_alpha_count": r05,
+            "marginal_alpha_replication_ci": m05_rep_ci,
+            "marginal_alpha_replication_ci_method": "percentile bootstrap over independent replay replications",
             "marginal_alpha_over_6": m6_point, "marginal_alpha_over_6_ci": m6_ci,
             "marginal_alpha_over_6_count": r6,
             "degenerate": c.get("degenerate", 0),
             "G1": fw_ci[1] <= G1_MAX_UPPER,
             "G2": raw["n_null"] > 0 and m05_ci[1] <= G2_MAX_UPPER,
+            "G2_replication_candidate": raw["n_null"] > 0 and m05_rep_ci[1] <= G2_MAX_UPPER,
             "G3": raw["n_null"] > 0 and m6_point <= G3_MAX_POINT,
         }
         if raw["n_alt"]:
@@ -265,8 +343,14 @@ def main() -> None:
     for cell in args.cells:
         t0 = time.time()
         raw = run_cell(cell, args.reps, args.chunk, args.workers, args.work_dir, root)
-        summary = (summarise_null(cell, raw) if cell in NULL_CELLS
+        summary = (summarise_null(
+                       cell, raw, bootstrap_seed=root + NULL_CELLS[cell][0] + 900_000
+                   ) if cell in NULL_CELLS
                    else summarise_coverage(cell, raw, rev["primary_interval"]))
+        if cell in NULL_CELLS:
+            summary["replication_bootstrap_draws"] = REPLICATION_BOOTSTRAP_DRAWS
+            summary["replication_bootstrap_seed"] = root + NULL_CELLS[cell][0] + 900_000
+            summary["G2_replication_candidate_is_binding"] = False
         summary["revision"] = args.revision
         summary["frozen_rep_count"] = frozen
         summary["environment"] = {"python": platform.python_version(), "numpy": np.__version__,
