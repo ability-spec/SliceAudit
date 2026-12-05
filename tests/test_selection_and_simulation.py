@@ -33,6 +33,7 @@ from sliceaudit.simulation.dgp import (  # noqa: E402
     solve_tilts,
 )
 from sliceaudit.simulation.replay import ReplaySettings, coverage_once, replay_once  # noqa: E402
+from research.m0.simulation.run_gate import replication_cluster_bootstrap_ci  # noqa: E402
 
 
 class SelectionTests(unittest.TestCase):
@@ -144,6 +145,48 @@ class GeneratorTests(unittest.TestCase):
         beta = solve_tilts([0.4, 0.3], 0.5, [-0.02, 0.0])
         A = co_membership([0.4, 0.3], 0.5)
         np.testing.assert_allclose(A @ beta, [-0.02, 0.0], atol=1e-12)
+
+
+class ReplicationBootstrapTests(unittest.TestCase):
+    def _rows(self):
+        return [
+            {"rep": 0, "n_null": 3, "methods": {"wcr": {
+                "null_raw_reject_alpha": 1, "null_raw_reject_alpha_over_6": 0}}},
+            {"rep": 1, "n_null": 1, "methods": {"wcr": {
+                "null_raw_reject_alpha": 0, "null_raw_reject_alpha_over_6": 0}}},
+            {"rep": 2, "n_null": 0, "methods": {"wcr": {
+                "null_raw_reject_alpha": 0, "null_raw_reject_alpha_over_6": 0}}},
+        ]
+
+    def test_bootstrap_is_deterministic_and_bounded(self):
+        rows = self._rows()
+        a = replication_cluster_bootstrap_ci(
+            rows, "wcr", "null_raw_reject_alpha", draws=500, seed=17
+        )
+        b = replication_cluster_bootstrap_ci(
+            rows, "wcr", "null_raw_reject_alpha", draws=500, seed=17
+        )
+        self.assertEqual(a, b)
+        self.assertLessEqual(0.0, a[0])
+        self.assertLessEqual(a[0], a[1])
+        self.assertLessEqual(a[1], 1.0)
+
+    def test_bootstrap_rejects_invalid_replication_counts(self):
+        rows = self._rows()
+        rows[0]["methods"]["wcr"]["null_raw_reject_alpha"] = 4
+        with self.assertRaises(ValueError):
+            replication_cluster_bootstrap_ci(
+                rows, "wcr", "null_raw_reject_alpha", draws=100, seed=1
+            )
+
+    def test_bootstrap_handles_no_null_tests(self):
+        rows = [{"rep": 0, "n_null": 0, "methods": {"wcr": {
+            "null_raw_reject_alpha": 0, "null_raw_reject_alpha_over_6": 0}}}]
+        lo, hi = replication_cluster_bootstrap_ci(
+            rows, "wcr", "null_raw_reject_alpha", draws=100, seed=1
+        )
+        self.assertTrue(np.isnan(lo))
+        self.assertTrue(np.isnan(hi))
 
 
 class ReplayTests(unittest.TestCase):
