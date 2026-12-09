@@ -84,11 +84,30 @@ class FirewallTests(unittest.TestCase):
             ev = confirm(path, digest, conf.household, conf.d, cmasks, method="cr1",
                          alpha=0.05, wcr_B=199, ci_B=199, seed=7)
             self.assertEqual(ev["family_size"], len(sel["selected"]))
+            self.assertEqual(ev["attempt"], 1)
+            self.assertAlmostEqual(ev["alpha_attempt"], 0.05)
             for t in ev["tests"]:
                 self.assertIn("p_holm", t)
                 self.assertEqual(t["mcnemar_person_level"]["label"],
                                  "sensitivity_only_not_confirmatory")
             json.dumps(ev)  # evidence record must be serialisable
+
+            # The same committed selection cannot be inspected twice.
+            with self.assertRaises(PermissionError):
+                confirm(path, digest, conf.household, conf.d, cmasks, method="cr1",
+                        alpha=0.05, wcr_B=199, ci_B=199, seed=8)
+
+            # A distinct selection consumes attempt 2 and gets alpha=0.025.
+            second_path = Path(tmp) / "selection-second.json"
+            second_digest = commit_selection({**sel, "protocol_id": "second"}, second_path)
+            with self.assertRaises(ValueError):
+                confirm(second_path, second_digest, conf.household, conf.d, cmasks,
+                        method="cr1", alpha=0.05, wcr_B=199, ci_B=199, seed=9)
+            second = confirm(second_path, second_digest, conf.household, conf.d, cmasks,
+                             method="cr1", alpha=0.025, wcr_B=199, ci_B=199, seed=9)
+            self.assertEqual(second["attempt"], 2)
+            self.assertAlmostEqual(second["alpha_attempt"], 0.025)
+
             data = json.loads(path.read_text())
             data["k"] = 99
             path.write_text(json.dumps(data))
