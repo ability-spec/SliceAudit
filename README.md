@@ -130,6 +130,11 @@ uv run python research/m0/simulation/run_gate.py --workers 4               # ful
 uv run python research/m0/simulation/make_report.py
 ```
 
+Each `confirm()` call automatically reserves an attempt in a sibling `attempt_ledger.md` (or
+the path supplied via `ledger_path`). A committed selection hash can be confirmed only once.
+The ledger serializes concurrent reservations, and the confirmatory Holm threshold is enforced
+as `alpha_attempt = 0.05 / A`; a failed run still consumes its reserved attempt.
+
 The full gate took about 1.5 hours on 4 CPU cores. It is CPU-only, and completed chunks are cached under `research/m0/simulation/.work/`, so an interrupted run resumes where it stopped.
 
 ## ManimGX proof of concept
