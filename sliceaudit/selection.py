@@ -13,7 +13,10 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import math
+import os
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -129,30 +132,112 @@ def load_committed_selection(path: Path, expected_sha256: str) -> dict:
     return json.loads(data)
 
 
-def next_attempt(ledger_path: Path) -> tuple[int, float]:
-    """Return ``(A, alpha_attempt)`` for the next attempt, ``alpha_attempt = 0.05 / A``."""
+@contextmanager
+def _locked_ledger(ledger_path: Path):
+    """Serialize ledger updates across processes on Windows and POSIX."""
     ledger_path = Path(ledger_path)
-    previous = 0
-    if ledger_path.exists():
-        previous = sum(1 for line in ledger_path.read_text(encoding="utf-8").splitlines()
-                       if re.match(r"^\| attempt \d+ \|", line))
-    A = previous + 1
-    return A, 0.05 / A
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = ledger_path.with_name(ledger_path.name + ".lock")
+    with lock_path.open("a+b") as lock_file:
+        if os.name == "nt":
+            import msvcrt
+
+            lock_file.seek(0)
+            if not lock_file.read(1):
+                lock_file.seek(0)
+                lock_file.write(b"0")
+                lock_file.flush()
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def _ledger_rows(ledger_path: Path) -> list[str]:
+    if not ledger_path.exists():
+        return []
+    return [line for line in ledger_path.read_text(encoding="utf-8").splitlines()
+            if re.match(r"^\| attempt \d+ \|", line)]
+
+
+def next_attempt(ledger_path: Path) -> tuple[int, float]:
+    """Return the next attempt number and its Bonferroni-style alpha allocation."""
+    ledger_path = Path(ledger_path)
+    with _locked_ledger(ledger_path):
+        A = len(_ledger_rows(ledger_path)) + 1
+        return A, 0.05 / A
+
+
+def _reserve_attempt(ledger_path: Path, selection_sha256: str,
+                     requested_alpha: float | None) -> tuple[int, float]:
+    """Atomically spend an attempt and prevent reuse of a committed selection hash.
+
+    A reserved attempt remains spent if confirmation later fails. This is deliberately
+    conservative: a failed run must not permit another look at the same holdout at the
+    previous alpha level.
+    """
+    ledger_path = Path(ledger_path)
+    with _locked_ledger(ledger_path):
+        rows = _ledger_rows(ledger_path)
+        for line in rows:
+            columns = [part.strip() for part in line.split("|")]
+            if len(columns) >= 5 and columns[3] == selection_sha256:
+                raise PermissionError(
+                    "this committed selection has already been used for confirmation"
+                )
+        A = len(rows) + 1
+        alpha_attempt = 0.05 / A
+        if requested_alpha is not None and not math.isclose(
+            float(requested_alpha), alpha_attempt, rel_tol=1e-12, abs_tol=1e-15
+        ):
+            raise ValueError(
+                f"alpha must match the ledger allocation for attempt {A}: {alpha_attempt}"
+            )
+        if not ledger_path.exists():
+            ledger_path.write_text(
+                "# Attempt ledger\n\n| attempt | when (UTC) | selection sha256 | summary |\n"
+                "|---|---|---|---|\n",
+                encoding="utf-8",
+            )
+        when = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+        with ledger_path.open("a", encoding="utf-8") as fh:
+            fh.write(
+                f"| attempt {A} | {when} | {selection_sha256} | "
+                f"reserved; alpha={alpha_attempt:.12g} |\n"
+            )
+        return A, alpha_attempt
 
 
 def record_attempt(ledger_path: Path, A: int, selection_sha256: str, summary: str) -> None:
+    """Append a manually recorded attempt; confirm reserves attempts automatically."""
     ledger_path = Path(ledger_path)
-    if not ledger_path.exists():
-        ledger_path.write_text("# Attempt ledger\n\n| attempt | when (UTC) | selection sha256 | "
-                               "summary |\n|---|---|---|---|\n", encoding="utf-8")
-    when = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
-    with ledger_path.open("a", encoding="utf-8") as fh:
-        fh.write(f"| attempt {A} | {when} | {selection_sha256} | {summary} |\n")
+    with _locked_ledger(ledger_path):
+        if not ledger_path.exists():
+            ledger_path.write_text(
+                "# Attempt ledger\n\n| attempt | when (UTC) | selection sha256 | summary |\n"
+                "|---|---|---|---|\n",
+                encoding="utf-8",
+            )
+        when = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+        with ledger_path.open("a", encoding="utf-8") as fh:
+            fh.write(f"| attempt {A} | {when} | {selection_sha256} | {summary} |\n")
 
 
 def confirm(selection_path: Path, expected_sha256: str, household_ids,
             d_by_scenario: Mapping[str, np.ndarray], masks: Mapping[str, np.ndarray], *,
-            method: str, alpha: float, wcr_B: int = 9999, ci_B: int = 1999, seed: int,
+            method: str, alpha: float | None = None, wcr_B: int = 9999, ci_B: int = 1999,
+            seed: int, ledger_path: Path | None = None,
             min_clusters: int = TECHNICAL_MIN_CLUSTERS) -> dict:
     """Test every committed slice once on the confirmation sample and Holm-adjust the family.
 
@@ -162,7 +247,11 @@ def confirm(selection_path: Path, expected_sha256: str, household_ids,
     """
     if method not in ("cr1", "cr2", "wcr"):
         raise ValueError("method must be one of cr1, cr2, wcr")
+    selection_path = Path(selection_path)
     selection = load_committed_selection(selection_path, expected_sha256)
+    if ledger_path is None:
+        ledger_path = selection_path.parent / "attempt_ledger.md"
+    attempt, alpha_attempt = _reserve_attempt(ledger_path, expected_sha256, alpha)
     n_floor = int(selection["n_floor"])
     ss = np.random.SeedSequence(seed)
     wcr_seed, ci_seed = ss.spawn(2)
@@ -199,9 +288,10 @@ def confirm(selection_path: Path, expected_sha256: str, household_ids,
             "ci_household_bootstrap": cluster_bootstrap_ci(U, n, ci_B, ci_rng),
             "mcnemar_person_level": mcnemar_exact_sensitivity(d[mask]),
         })
-    adjusted, reject = holm([t["p"] for t in tests], alpha)
+    adjusted, reject = holm([t["p"] for t in tests], alpha_attempt)
     for t, a, r in zip(tests, adjusted, reject):
         t["p_holm"] = float(a)
         t["reject"] = bool(r)
-    return {"selection_sha256": expected_sha256, "alpha_attempt": alpha, "method": method,
-            "family_size": len(tests), "seed": seed, "tests": tests}
+    return {"selection_sha256": expected_sha256, "attempt": attempt,
+            "alpha_attempt": alpha_attempt, "method": method, "family_size": len(tests),
+            "seed": seed, "tests": tests}
